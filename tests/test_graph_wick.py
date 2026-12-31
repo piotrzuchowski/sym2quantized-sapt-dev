@@ -9,6 +9,7 @@ from sympy.physics.secondquant import Dagger
 
 pytest.importorskip("pynauty")
 
+from sym2quantized_sapt.diagrams import get_only_linked  # noqa: E402
 from sym2quantized_sapt.double_fermi_vac import (  # noqa: E402
     wicks_double_vac,
 )
@@ -20,6 +21,7 @@ from sym2quantized_sapt.graph_wick import wick  # noqa: E402
 from sym2quantized_sapt.operators import A, Ad, B, Bd  # noqa: E402
 from sym2quantized_sapt.sapt_utils import (  # noqa: E402
     get_P2_operator,
+    get_P4_operator,
     get_R_nm,
     get_V_operator,
 )
@@ -343,3 +345,22 @@ def test_linked_pruning():
     kept = Add(*[t for t in Add.make_args(full) if _connected(t)])
     same(linked, kept)
     assert 0 < nterms(kept) < nterms(full)
+
+
+def sigma():
+    """t^{ij}_{ab} a+_a a_i b+_b b_j"""
+    i = _idx("i", below_fermi=True)
+    a = _idx("a", above_fermi=True)
+    j = _idx("j", "B", below_fermi=True)
+    b = _idx("b", "B", above_fermi=True)
+    return DVT("t", (i, j), (a, b)) * Ad(a) * A(i) * Bd(b) * B(j)
+
+
+def test_linked_drops_index_free_vertex():
+    # <V P4 sigma>: V_0 has no indices, so V_0 <P4 sigma> is unlinked
+    expr = get_V_operator() * get_P4_operator() * sigma()
+    full = canonicalize(wick(expr))
+    linked = wick(expr, linked=True)
+    same(linked, get_only_linked(full))
+    assert not any("V_0" in str(t) for t in Add.make_args(linked))
+    assert nterms(canonicalize(linked)) == 79

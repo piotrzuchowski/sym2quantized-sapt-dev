@@ -452,6 +452,15 @@ class _Search:
                 and (len(f.upper) + len(f.lower))
             ]
             self.n_vert = len(verts)
+            # a vertex without indices (V_0) is a piece of its own that no
+            # contraction can join: with any other vertex, unlinked
+            self.n_scalar = sum(
+                1
+                for f in tensors
+                if isinstance(f, DVT)
+                and f.is_graph_vertex
+                and not (len(f.upper) + len(f.lower))
+            )
             parent = {}
             for t, ix in enumerate(verts):
                 for x in ix:
@@ -475,6 +484,8 @@ class _Search:
             parent[rx] = ry
 
     def _unlinkable(self, rem, ps):
+        if self.n_scalar and self.n_vert + self.n_scalar > 1:
+            return True
         if self.n_vert < 2:
             return False
         parent = dict(self.link_base)
