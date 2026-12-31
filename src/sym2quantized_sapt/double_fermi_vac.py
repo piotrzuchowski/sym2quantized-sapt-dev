@@ -354,16 +354,64 @@ def _get_contractions_double_vac(string, keep_only_fully_contracted=False):
     return Add(*result)
 
 
+def _wicks_graph(
+    expr, keep_only_fully_contracted, substitute_dummies, normal_ordered, linked
+):
+    if not keep_only_fully_contracted:
+        raise NotImplementedError(
+            "engine='graph' gives fully contracted terms only: pass "
+            "keep_only_fully_contracted=True"
+        )
+    from .graph_wick import wick
+
+    ans = wick(expr, normal_ordered=normal_ordered, linked=linked)
+    if substitute_dummies:
+        from .graph_canonicalizer import canonicalize
+
+        ans = canonicalize(ans)
+    return ans
+
+
 def wicks_double_vac(
     expr,
     expand=True,
     keep_only_fully_contracted=False,
     substitute_dummies=True,
     simplify_kronecker_deltas=True,
+    engine="sympy",
+    normal_ordered=(),
+    linked=False,
 ):
     """
     Returns Wicks Theorem expansion of a given expresion.
+
+    engine="graph" uses ``graph_wick.wick`` (plain-data recursion with
+    nauty pruning and merging, needs pynauty): fully contracted terms
+    only, deltas always evaluated, and with ``substitute_dummies`` the
+    terms are merged and renamed by ``graph_canonicalizer.canonicalize``
+    instead of ``substitute_dummies_double_vac``. Options of that engine
+    only: ``normal_ordered`` (tensor names, e.g. ("v",), whose operator
+    strings are normal ordered: operators of one such tensor are never
+    contracted with each other) and ``linked`` (drop unlinked terms during
+    the recursion; graph vertices joined through shared indices,
+    denominators excluded). NO(...) factors are refused there: write the
+    string bare and name the tensor in ``normal_ordered``.
     """
+
+    if engine == "graph":
+        return _wicks_graph(
+            expr,
+            keep_only_fully_contracted,
+            substitute_dummies,
+            normal_ordered,
+            linked,
+        )
+    if engine != "sympy":
+        raise ValueError(f"unknown engine {engine!r}")
+    if normal_ordered or linked:
+        raise ValueError(
+            "normal_ordered and linked are options of engine='graph'"
+        )
 
     expr = sy_expand(expr)
 

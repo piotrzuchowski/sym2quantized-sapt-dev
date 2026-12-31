@@ -6,8 +6,15 @@ requirements = [
     "sympy>=1.8.0,<1.13.0",
 ]
 
-# Development tooling: `pip install -e ".[dev]"`.
-dev_requirements = [
+# engine="graph" of wicks_double_vac / get_R_nm (graph_wick,
+# graph_canonicalizer): `pip install -e ".[graph]"`.
+graph_requirements = [
+    "pynauty>=2.8",
+]
+
+# Development tooling: `pip install -e ".[dev]"`; it includes pynauty so
+# that the tests of engine="graph" run.
+dev_requirements = graph_requirements + [
     "black~=23.3.0",
     "build",
     "coverage",
@@ -49,7 +56,7 @@ setup(
     packages=find_packages(where="src"),
     package_dir={"": "src"},
     install_requires=requirements,
-    extras_require={"dev": dev_requirements},
+    extras_require={"dev": dev_requirements, "graph": graph_requirements},
     python_requires=">=3.8,<3.13",
     zip_safe=True,
 )

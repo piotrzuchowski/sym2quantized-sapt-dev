@@ -88,10 +88,13 @@ this as `xfail`.
 ## Typical derivation pipeline
 
 1. Build an operator expression from `DoubleVacuumTensorSymbol` (amplitudes/integrals like
-   `v^{pr}_{qs}`) times fermion operators `a, ad, b, bd` (imported from `operators`).
+   `v^{pr}_{qs}`) times fermion operators `A, Ad, B, Bd` (imported from `operators`).
    `sapt_utils` provides ready-made builders (`get_V_operator`, `get_Pn_operator`, `get_R_nm`, …).
 2. `wicks_double_vac(expr, keep_only_fully_contracted=True)` — apply generalized Wick's theorem,
    evaluate deltas, and canonicalize dummies so equivalent terms collapse.
+   `engine="graph"` (here and in `get_R_nm`) does the same with nauty pruning and graph-canonical
+   merging, orders of magnitude faster for MP4-size expressions; needs `pynauty` (`graph` extra).
+   → `docs/notes/graph-wick.md`
 3. `spin_integration(expr)` — RHF spin integration (multiplies each term by `2**(#loops)`).
    **Never on a spin-tagged (UHF) expression:** tags already resolve the spin, so every loop
    would be counted twice; `spin_integration` raises `ValueError` on it
@@ -141,7 +144,7 @@ Nothing raises. Dividing by it (`v / e`) is safe, since a `Pow` is never traced.
 ## Module map (`src/sym2quantized_sapt/`)
 
 - `operators.py` — `AnnihilateFermion_A/B`, `CreateFermion_A/B` subclassing SymPy fermion ops +
-  a `DoubleFermiVaccum` mixin carrying `is_molA`/`is_molB`. Exported aliases `a, ad, b, bd`.
+  a `DoubleFermiVaccum` mixin carrying `is_molA`/`is_molB`. Exported aliases `A, Ad, B, Bd`.
 - `double_fermi_vac.py` — **the core.** `wicks_double_vac` (main entry), `NO_double_vac`
   (normal-ordering split into A/B parts), `contraction_double_vac` (same-monomer contractions only),
   `evaluate_deltas_double_vac` (Einstein-summation delta evaluation respecting monomer tags),
@@ -183,6 +186,13 @@ Nothing raises. Dividing by it (`v / e`) is safe, since a `Pow` is never traced.
   letter per axis for a spin-tagged tensor (`t_rraa_abab`, density-fitting factors `Qar_aa`),
   plus the renames (`v_A` → `vA`). A tensor with both tagged and untagged indices raises.
   `array_table(expr, density_fitting=…)` describes every array under exactly those names.
+- `graph_canonicalizer.py` — `canonicalize` / `term_key`: nauty canonical form of a term
+  (tensor–column–slot–index graph, symmetries as gadgets), merging and canonical names. Used by
+  `engine="graph"`; works on any SymPy-route output too.
+- `graph_wick.py` — `wick`: the `engine="graph"` Wick engine (plain-data recursion with the rules
+  of `contraction_double_vac` / `evaluate_deltas_double_vac`, orbit pruning with signed
+  automorphisms, projection-index symmetry for `get_R_nm`, `normal_ordered`, `linked`).
+  Imported lazily, so the package works without `pynauty`. → `docs/notes/graph-wick.md`
 - `utils.py` — `format_expr` (LaTeX align formatting), `timeit` decorator.
 
 ## Conventions

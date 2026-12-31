@@ -217,9 +217,21 @@ def get_Pn_operator(n: int) -> Expr:
     return P_tensor * a_part * b_part
 
 
-def get_R_nm(n: int, m: int, operator: Expr) -> Expr:
+def get_R_nm(
+    n: int,
+    m: int,
+    operator: Expr,
+    engine: str = "sympy",
+    normal_ordered=(),
+) -> Expr:
     """
     Calculates the resolvent of excitations (n,m) acting on the `operator`.
+
+    engine="graph": Wick's theorem by ``graph_wick.wick`` (see
+    ``wicks_double_vac``), with the projection indices declared
+    interchangeable within their groups - they are summed against
+    Dagger(projector) * e right below - and the result merged by
+    ``graph_canonicalizer.canonicalize``. ``normal_ordered`` is passed on.
     """
 
     coeff = 1 / (factorial(n) * factorial(m)) ** 2
@@ -262,11 +274,36 @@ def get_R_nm(n: int, m: int, operator: Expr) -> Expr:
     annihilation_part_B = [B(index) for index in reversed(particle_indicies_B)]
     b_part = Mul(*creation_part_B, *annihilation_part_B)
 
-    tensors = wicks_double_vac(
-        a_part * b_part * operator,
-        keep_only_fully_contracted=True,
-        substitute_dummies=False,
-    )
+    if engine == "graph":
+        from .graph_wick import wick
+
+        # the projection indices are summed below against
+        # Dagger(projector) * e, symmetric in each group up to the sign
+        groups = [
+            g
+            for g in (
+                hole_indicies_A,
+                particle_indicies_A,
+                hole_indicies_B,
+                particle_indicies_B,
+            )
+            if g
+        ]
+        tensors = wick(
+            a_part * b_part * operator,
+            normal_ordered=normal_ordered,
+            external=groups,
+        )
+    elif engine == "sympy":
+        if normal_ordered:
+            raise ValueError("normal_ordered is an option of engine='graph'")
+        tensors = wicks_double_vac(
+            a_part * b_part * operator,
+            keep_only_fully_contracted=True,
+            substitute_dummies=False,
+        )
+    else:
+        raise ValueError(f"unknown engine {engine!r}")
 
     # figure out denominator symmetries
     perm_A = itertools.permutations(range(0, n))
@@ -288,6 +325,11 @@ def get_R_nm(n: int, m: int, operator: Expr) -> Expr:
     )
 
     expr = coeff * tensors * Dagger(a_part) * Dagger(b_part) * denom
-    expr = substitute_dummies_double_vac(expr)
+    if engine == "graph":
+        from .graph_canonicalizer import canonicalize
+
+        expr = canonicalize(expr)
+    else:
+        expr = substitute_dummies_double_vac(expr)
 
     return expr
