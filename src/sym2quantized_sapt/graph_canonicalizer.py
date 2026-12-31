@@ -112,14 +112,17 @@ def _gadget(nu, nl, symmetries):
 
     Returns ("columns", column_orbits) or ("rows", upper_orbits,
     lower_orbits)."""
-    pairs = [(tuple(int(x) for x in u), tuple(int(x) for x in l))
-             for u, l in symmetries]
+    pairs = [
+        (tuple(int(x) for x in u), tuple(int(x) for x in l))
+        for u, l in symmetries
+    ]
     n = nu + nl
     gens = [u + tuple(nu + x for x in l) for u, l in pairs]
     group = _closure(gens, n)
 
-    if nu == nl and all(g[:nu] == tuple(x - nu for x in g[nu:])
-                        for g in group):
+    if nu == nl and all(
+        g[:nu] == tuple(x - nu for x in g[nu:]) for g in group
+    ):
         col_group = {g[:nu] for g in group}
         ok, orbit_of = _is_full_symmetric_on_orbits(col_group, nu)
         if ok:
@@ -152,7 +155,9 @@ def _index_colour(index):
     # free Symbol or an untagged Dummy: identity matters, never renamed
     kind = "dummy" if isinstance(index, Dummy) else "free"
     extra = index.dummy_index if isinstance(index, Dummy) else ""
-    return f"fix|{kind}|{index.name}|{extra}|{sorted(index.assumptions0.items())}"
+    return (
+        f"fix|{kind}|{index.name}|{extra}|{sorted(index.assumptions0.items())}"
+    )
 
 
 class _Graph:
@@ -177,8 +182,11 @@ class _Graph:
 
 def _add_tensor(graph, tensor, colour):
     upper, lower = tuple(tensor.upper), tuple(tensor.lower)
-    gadget = _gadget(len(upper), len(lower), tuple(
-        (tuple(u), tuple(l)) for u, l in tensor.symmetries))
+    gadget = _gadget(
+        len(upper),
+        len(lower),
+        tuple((tuple(u), tuple(l)) for u, l in tensor.symmetries),
+    )
     t = graph.vertex(colour)
     if gadget[0] == "columns":
         orbit_of = gadget[1]
@@ -201,8 +209,10 @@ def _add_tensor(graph, tensor, colour):
 
 
 def _tensor_colour(tensor, exponent=1):
-    return (f"T|{tensor.symbol}|{len(tensor.upper)},{len(tensor.lower)}|"
-            f"{tuple(tensor.symmetries)}|{tensor.is_graph_vertex}|^{exponent}")
+    return (
+        f"T|{tensor.symbol}|{len(tensor.upper)},{len(tensor.lower)}|"
+        f"{tuple(tensor.symmetries)}|{tensor.is_graph_vertex}|^{exponent}"
+    )
 
 
 def _add_factor(graph, factor, scalars, op_position):
@@ -215,9 +225,11 @@ def _add_factor(graph, factor, scalars, op_position):
             graph.edge(t, s)
             graph.edge(s, graph.index(idx))
     elif isinstance(factor, Pow) and isinstance(
-            factor.base, DoubleVacuumTensorSymbol):
-        _add_tensor(graph, factor.base,
-                    _tensor_colour(factor.base, factor.exp))
+        factor.base, DoubleVacuumTensorSymbol
+    ):
+        _add_tensor(
+            graph, factor.base, _tensor_colour(factor.base, factor.exp)
+        )
     elif isinstance(factor, FermionicOperator):
         t = graph.vertex(f"op|{type(factor).__name__}|{op_position[0]}")
         op_position[0] += 1

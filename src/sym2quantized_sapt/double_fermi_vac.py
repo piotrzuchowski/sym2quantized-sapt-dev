@@ -355,7 +355,11 @@ def _get_contractions_double_vac(string, keep_only_fully_contracted=False):
 
 
 def _wicks_graph(
-    expr, keep_only_fully_contracted, substitute_dummies, normal_ordered, linked
+    expr,
+    keep_only_fully_contracted,
+    substitute_dummies,
+    normal_ordered,
+    linked,
 ):
     if not keep_only_fully_contracted:
         raise NotImplementedError(

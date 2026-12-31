@@ -66,7 +66,9 @@ _OPS = {
 
 def _level(idx):
     a = idx.assumptions0
-    return "o" if a.get("below_fermi") else "v" if a.get("above_fermi") else "g"
+    return (
+        "o" if a.get("below_fermi") else "v" if a.get("above_fermi") else "g"
+    )
 
 
 def _spin(idx):
@@ -79,9 +81,9 @@ def _pair_rule(x, y):
     (mx, cx, lx, sx), (my, cy, ly, sy) = x, y
     if mx != my or (sx and sy and sx != sy):
         return None
-    if not cx and cy:            # annihilator, creator: particles
+    if not cx and cy:  # annihilator, creator: particles
         return None if "o" in (lx, ly) else "v"
-    if cx and not cy:            # creator, annihilator: holes
+    if cx and not cy:  # creator, annihilator: holes
         return None if "v" in (lx, ly) else "o"
     return None
 
@@ -102,9 +104,19 @@ class _Token:
 
 
 def _assumptions(idx):
-    return {k: v for k, v in idx.assumptions0.items()
-            if k in ("is_molA", "is_molB", "above_fermi", "below_fermi",
-                     "is_alpha", "is_beta")}
+    return {
+        k: v
+        for k, v in idx.assumptions0.items()
+        if k
+        in (
+            "is_molA",
+            "is_molB",
+            "above_fermi",
+            "below_fermi",
+            "is_alpha",
+            "is_beta",
+        )
+    }
 
 
 _ZERO = object()
@@ -143,7 +155,9 @@ def _resolve(pairs, count):
     rep, kept = {}, []
     for root, members in classes.items():
         levels = {_level(z) for z in members} - {"g"} | lev_of.get(root, set())
-        monos = {"A" if z.assumptions0.get("is_molA") else "B" for z in members}
+        monos = {
+            "A" if z.assumptions0.get("is_molA") else "B" for z in members
+        }
         tags = {_spin(z) for z in members} - {""}
         if len(levels) > 1 or len(monos) > 1 or len(tags) > 1:
             return _ZERO
@@ -156,14 +170,15 @@ def _resolve(pairs, count):
             f = free[0]
             if _level(f) != level and level != "g":
                 raise NotImplementedError(
-                    f"free index {f} less specific than its class")
+                    f"free index {f} less specific than its class"
+                )
             if tag and not _spin(f):
                 raise NotImplementedError(f"free index {f} would take a tag")
             for z in members:
                 rep[z] = f
             continue
         cands = [z for z in members if _level(z) == level]
-        if not cands:                      # all general, line restricted
+        if not cands:  # all general, line restricted
             a = _assumptions(members[0])
             a.pop("is_alpha", None)
             a.pop("is_beta", None)
@@ -222,11 +237,17 @@ def _key(graph, scalar_key):
     cells = {c: set() for c in distinct}
     for v, c in enumerate(graph.colours):
         cells[c].add(v)
-    g = pynauty.Graph(n, directed=False,
-                      adjacency_dict={k: sorted(v) for k, v in graph.edges.items()},
-                      vertex_coloring=[cells[c] for c in distinct])
-    return (scalar_key, tuple((c, len(cells[c])) for c in distinct),
-            pynauty.certificate(g))
+    g = pynauty.Graph(
+        n,
+        directed=False,
+        adjacency_dict={k: sorted(v) for k, v in graph.edges.items()},
+        vertex_coloring=[cells[c] for c in distinct],
+    )
+    return (
+        scalar_key,
+        tuple((c, len(cells[c])) for c in distinct),
+        pynauty.certificate(g),
+    )
 
 
 def _nauty(graph, directed=False):
@@ -235,9 +256,12 @@ def _nauty(graph, directed=False):
     cells = {c: set() for c in distinct}
     for v, c in enumerate(graph.colours):
         cells[c].add(v)
-    g = pynauty.Graph(n, directed=directed,
-                      adjacency_dict={k: sorted(v) for k, v in graph.edges.items()},
-                      vertex_coloring=[cells[c] for c in distinct])
+    g = pynauty.Graph(
+        n,
+        directed=directed,
+        adjacency_dict={k: sorted(v) for k, v in graph.edges.items()},
+        vertex_coloring=[cells[c] for c in distinct],
+    )
     return g, tuple((c, len(cells[c])) for c in distinct)
 
 
@@ -282,8 +306,10 @@ def _perm_parity_on_groups(gen, vgroups):
 
 
 def _odd_automorphism(g, vgroups):
-    return any(_perm_parity_on_groups(gen, vgroups) < 0
-               for gen in pynauty.autgrp(g)[0])
+    return any(
+        _perm_parity_on_groups(gen, vgroups) < 0
+        for gen in pynauty.autgrp(g)[0]
+    )
 
 
 def _split(term):
@@ -297,7 +323,8 @@ def _split(term):
         elif isinstance(f, NO):
             raise NotImplementedError("NO(...) factors: write the string bare")
         elif isinstance(f, (DVT, KroneckerDelta)) or (
-                isinstance(f, Pow) and isinstance(f.base, DVT)):
+            isinstance(f, Pow) and isinstance(f.base, DVT)
+        ):
             tensors.append(f)
         elif f.is_commutative and not f.atoms(Dummy):
             scalars.append(f)
@@ -368,8 +395,18 @@ class _Search:
     pieces) has no uncontracted operator
     left while other pieces exist."""
 
-    def __init__(self, tensors, in_deltas, info, idxs, group, fixed,
-                 topological, linked, ext=None):
+    def __init__(
+        self,
+        tensors,
+        in_deltas,
+        info,
+        idxs,
+        group,
+        fixed,
+        topological,
+        linked,
+        ext=None,
+    ):
         self.info, self.idxs, self.group = info, idxs, group
         ext = ext or {}
         # interchangeable external indices (resolvent projectors): the
@@ -382,8 +419,10 @@ class _Search:
         self.ext_groups = [grp for grp in groups.values() if len(grp) > 1]
         self.topological, self.linked = topological, linked
         n = len(info)
-        self.conf = [[_conflict(info[a], info[b], group[a], group[b])
-                      for b in range(n)] for a in range(n)]
+        self.conf = [
+            [_conflict(info[a], info[b], group[a], group[b]) for b in range(n)]
+            for a in range(n)
+        ]
         self.allowed = [[None] * n for _ in range(n)]
         for a in range(n):
             for b in range(a + 1, n):
@@ -400,13 +439,18 @@ class _Search:
             for x in idxs:
                 g.index(x)
             self.base = g
-            self.ext_vertices = [[g.index_vertex[x] for x in grp]
-                                 for grp in self.ext_groups]
+            self.ext_vertices = [
+                [g.index_vertex[x] for x in grp] for grp in self.ext_groups
+            ]
             self.op_colour = [f"op|{m}|{c}|{l}|{sp}" for m, c, l, sp in info]
         if linked:
-            verts = [set(f.upper) | set(f.lower) for f in tensors
-                     if isinstance(f, DVT) and f.is_graph_vertex
-                     and (len(f.upper) + len(f.lower))]
+            verts = [
+                set(f.upper) | set(f.lower)
+                for f in tensors
+                if isinstance(f, DVT)
+                and f.is_graph_vertex
+                and (len(f.upper) + len(f.lower))
+            ]
             self.n_vert = len(verts)
             parent = {}
             for t, ix in enumerate(verts):
@@ -466,15 +510,18 @@ class _Search:
             opv[k] = vertex("op|current" if k == i else self.op_colour[k])
             edge(opv[k], iv[self.idxs[k]])
         for x, a in enumerate(rem):
-            for b in rem[x + 1:]:
+            for b in rem[x + 1 :]:
                 if self.conf[a][b]:
                     out.setdefault(opv[a], set()).add(opv[b])
         cells = {}
         for v, c in enumerate(colours):
             cells.setdefault(c, set()).add(v)
-        graph = pynauty.Graph(len(colours), directed=True,
-                              adjacency_dict={v: sorted(w) for v, w in out.items()},
-                              vertex_coloring=[cells[c] for c in sorted(cells)])
+        graph = pynauty.Graph(
+            len(colours),
+            directed=True,
+            adjacency_dict={v: sorted(w) for v, w in out.items()},
+            vertex_coloring=[cells[c] for c in sorted(cells)],
+        )
         gens = pynauty.autgrp(graph)[0]
         back = {v: k for k, v in opv.items()}
         perms = []
@@ -539,13 +586,22 @@ class _Search:
         for j, mult in orbits:
             k = pos[j]
             sign = -1 if (k - 1) % 2 else 1
-            yield from self._rec(rem[1:k] + rem[k + 1:],
-                                 ps + [(i, j, self.allowed[i][j])],
-                                 weight * sign * mult)
+            yield from self._rec(
+                rem[1:k] + rem[k + 1 :],
+                ps + [(i, j, self.allowed[i][j])],
+                weight * sign * mult,
+            )
 
 
-def wick(expr, term_filter=None, stats=None, normal_ordered=(),
-         topological=True, linked=False, external=()):
+def wick(
+    expr,
+    term_filter=None,
+    stats=None,
+    normal_ordered=(),
+    topological=True,
+    linked=False,
+    external=(),
+):
     """Fully contracted Wick expansion of ``expr`` with deltas evaluated
     and equal terms merged (representatives keep their own index names).
 
@@ -603,12 +659,23 @@ def wick(expr, term_filter=None, stats=None, normal_ordered=(),
                 group = [where.get(x) for x in idxs]
             if sum(1 for c in info if c[1]) * 2 != len(info):
                 continue
-            search = _Search(tensors, in_deltas, info, idxs, group, fixed,
-                             topological, linked, ext)
+            search = _Search(
+                tensors,
+                in_deltas,
+                info,
+                idxs,
+                group,
+                fixed,
+                topological,
+                linked,
+                ext,
+            )
             reps = []
             for sign, ps in search.run():
-                res = _resolve(base_pairs + [(idxs[i], idxs[j], lev)
-                                             for i, j, lev in ps], count)
+                res = _resolve(
+                    base_pairs + [(idxs[i], idxs[j], lev) for i, j, lev in ps],
+                    count,
+                )
                 if res is not _ZERO:
                     reps.append((res[0], res[1], sign))
             if stats is not None:
@@ -633,10 +700,15 @@ def wick(expr, term_filter=None, stats=None, normal_ordered=(),
             if ng is not None and _odd_automorphism(ng, vgroups):
                 acc[key] = None
                 continue
-            sub = {k: (v.dummy() if isinstance(v, _Token) else v)
-                   for k, v in rep.items()}
-            body = Mul(*[f.xreplace(sub) for f in tensors], *scalars,
-                       *[KroneckerDelta(x, y) for x, y in deltas])
+            sub = {
+                k: (v.dummy() if isinstance(v, _Token) else v)
+                for k, v in rep.items()
+            }
+            body = Mul(
+                *[f.xreplace(sub) for f in tensors],
+                *scalars,
+                *[KroneckerDelta(x, y) for x, y in deltas],
+            )
             if term_filter is not None and not term_filter(body):
                 acc[key] = None
                 continue
@@ -645,6 +717,12 @@ def wick(expr, term_filter=None, stats=None, normal_ordered=(),
     if stats is not None:
         stats["pairings"] = stats.get("pairings", 0) + n_pair
         stats["kept"] = stats.get("kept", 0) + sum(
-            1 for k in order if acc[k] is not None and acc[k][0] != 0)
-    return Add(*[acc[k][0] * acc[k][2] * acc[k][1] for k in order
-                 if acc[k] is not None and acc[k][0] != 0])
+            1 for k in order if acc[k] is not None and acc[k][0] != 0
+        )
+    return Add(
+        *[
+            acc[k][0] * acc[k][2] * acc[k][1]
+            for k in order
+            if acc[k] is not None and acc[k][0] != 0
+        ]
+    )
